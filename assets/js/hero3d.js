@@ -4,8 +4,8 @@
   A cut-out photo (transparent PNG) is drawn with WebGL. A depth map pushes
   near parts (face, folded hands) towards the cursor so the figure seems to
   turn and follow it; the same depth gives surface normals for a light that
-  tracks the pointer and a saffron rim light. A trail of cursor points forms a
-  liquid "lens" that shows the figure as a topographic map.
+  tracks the pointer and a saffron rim light. A trail of cursor points adds a
+  soft, warm glow where the cursor passes. The photo itself is never recoloured.
 
   Sources (data attributes on the [data-hero3d] figure):
     data-src    cut-out photo with a transparent background (WebP or PNG)
@@ -153,12 +153,7 @@ void main(){
   float f=0.;
   for(int i=0;i<12;i++){vec2 q=(v-uTrail[i].xy)*vec2(uAspect,1.);f+=uTrail[i].z*.0032/(dot(q,q)+.0006);}
   float lens=smoothstep(.8,1.2,f)*uLens;
-  float lum=dot(c.rgb,vec3(.299,.587,.114));
-  float lines=abs(fract(d*26.-uT*.12)-.5);
-  float line=1.-smoothstep(.04,.11,lines);
-  vec3 topo=mix(uInk,uSaf*.55,smoothstep(.1,.95,lum));
-  topo=mix(topo,uSand,line*.95);
-  col=mix(col,topo,lens);
+  col=mix(col,col*1.06+uSand*.07+uSaf*.05,lens*.7);
   float a=c.a*vis;
   vec3 outc=col*a+uSaf*band*(.6+.4*c.a)*vis;
   gl_FragColor=vec4(outc,max(a,band*.5*vis));
