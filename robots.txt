@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://trvmht.vercel.app/sitemap.xml

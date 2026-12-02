@@ -213,7 +213,7 @@
     }, { passive: true });
     document.addEventListener('mouseout', e => { if (!e.relatedTarget) c.classList.add('hide'); });
     document.addEventListener('pointerover', e => {
-      const v = e.target.closest('[data-video], .jcard a');
+      const v = e.target.closest('[data-video], .jrow a');
       const a = e.target.closest('a, button, [role=button], label, summary');
       c.classList.toggle('label', !!v);
       label.textContent = v ? t(v.matches('[data-video]') ? 'play' : 'open') : '';
@@ -317,6 +317,41 @@
         a.style.setProperty('--py', (y * 100).toFixed(1) + '%');
       });
       a.addEventListener('pointerleave', () => { a.style.setProperty('--rx', '0deg'); a.style.setProperty('--ry', '0deg'); });
+    });
+  }
+
+  /* ---------- Journey list: the route map follows the cursor ---------- */
+  function journeyList() {
+    const list = $('.jlist');
+    if (!list || !fine.matches) return;
+    const f = document.createElement('div');
+    f.className = 'jfloat';
+    f.setAttribute('aria-hidden', 'true');
+    list.appendChild(f);
+    let x = 0, y = 0, fx = 0, fy = 0, on = false, raf = 0;
+    const move = () => {
+      fx = lerp(fx, x, RM ? 1 : 0.14); fy = lerp(fy, y, RM ? 1 : 0.14);
+      const tilt = RM ? 0 : clamp((x - fx) / 40, -4, 4);
+      f.style.transform = `translate3d(${fx.toFixed(1)}px, ${fy.toFixed(1)}px, 0) rotate(${tilt.toFixed(2)}deg)`;
+      raf = on || Math.abs(x - fx) > 0.5 ? requestAnimationFrame(move) : 0;
+    };
+    list.querySelectorAll('.jrow a').forEach(a => {
+      a.addEventListener('pointerenter', e => {
+        f.innerHTML = a.querySelector('.jr-map').innerHTML;
+        const r = list.getBoundingClientRect();
+        x = Math.min(e.clientX - r.left + 28, r.width - f.offsetWidth);
+        y = e.clientY - r.top - f.offsetHeight / 2;
+        if (!on) { fx = x; fy = y; }
+        on = true;
+        f.classList.add('on');
+        if (!raf) raf = requestAnimationFrame(move);
+      });
+      a.addEventListener('pointermove', e => {
+        const r = list.getBoundingClientRect();
+        x = Math.min(e.clientX - r.left + 28, r.width - f.offsetWidth);
+        y = e.clientY - r.top - f.offsetHeight / 2;
+      });
+      a.addEventListener('pointerleave', () => { on = false; f.classList.remove('on'); });
     });
   }
 
@@ -464,6 +499,7 @@
     cursor();
     smoothScroll();
     tilt();
+    journeyList();
     magnetic();
     parallax();
     bookend();
