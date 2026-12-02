@@ -145,13 +145,13 @@
       }
       const sw = s.morph === null ? 0 : s.morph < 1 ? lerp(s.lw, 1.6, ioC(s.morph)) : 1.6;
       this.css(e.indiaLine, 'stroke-width', `${sw.toFixed(2)}px`);
-      this.css(e.indiaLine, 'stroke', s.morph !== null && s.morph < 1 ? `color-mix(in srgb, var(--saffron) ${Math.round(100 - ioC(s.morph) * 100)}%, var(--sand))` : s.dim > 0 ? `color-mix(in srgb, var(--sand) ${Math.round(100 - s.dim * 70)}%, #5a4b3d)` : 'var(--sand)');
+      this.css(e.indiaLine, 'stroke', s.morph !== null && s.morph < 1 ? `color-mix(in srgb, var(--map-route) ${Math.round(100 - ioC(s.morph) * 100)}%, var(--map-line))` : s.dim > 0 ? `color-mix(in srgb, var(--map-line) ${Math.round(100 - s.dim * 65)}%, var(--cream))` : 'var(--map-line)');
       if (this.cache.fill !== key) {
         this.cache.fill = key;
         this.set(e.indiaFill, 'd', this.detailD(cam, key));
         this.islandEls.forEach((el, i) => this.set(el, 'd', this.path(this.D.geo.islands[i], cam, true)));
       }
-      this.css(e.indiaFill, 'fill-opacity', (.045 * s.fillA * (1 - .4 * s.dim)).toFixed(3));
+      this.css(e.indiaFill, 'fill-opacity', (.2 * s.fillA * (1 - .5 * s.dim)).toFixed(3));
       this.css(e.islands, 'opacity', s.islandsA.toFixed(3));
       for (const [k, o] of Object.entries(this.outlines)) {
         const dr = s.outlineDraw[k] || 0, al = s.outlineAlpha[k] || 0, ok = `${key}|${dr.toFixed(4)}|${al > 0 ? 1 : 0}`;
@@ -162,7 +162,7 @@
           this.set(o.fill, 'd', vis ? this.path(o.ring, cam, true) : '');
         }
         this.css(o.line, 'opacity', al.toFixed(3));
-        this.css(o.fill, 'fill-opacity', (.1 * al * clamp((dr - .6) / .4)).toFixed(3));
+        this.css(o.fill, 'fill-opacity', (.38 * al * clamp((dr - .6) / .4)).toFixed(3));
       }
       this.css(e.overview, 'opacity', (s.overviewA * .7).toFixed(3));
       if (this.cache.ov !== key && s.overviewA > 0) {

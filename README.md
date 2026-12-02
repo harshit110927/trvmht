@@ -10,6 +10,18 @@ Three pages, in six languages (English, हिन्दी, मराठी, ব
 
 No build step and no frameworks. Plain HTML, CSS and JavaScript.
 
+## Colours
+
+Two primaries and one complementary secondary, roughly 60-30-10:
+
+| Role | Colour | Used for |
+|---|---|---|
+| Primary | Cream `#F5EEE2` | Page background |
+| Primary | Terracotta `#C4552F` | "INDIA", headlines, buttons (`#B44A26`), map routes |
+| Secondary | Sage `#A3B48E` / `#3E5444` | Disc behind the portrait, place strip, map land, contact band |
+
+Text is a deep sage-black (`#1F2B24`), so no fourth hue. All tokens are at the top of `assets/css/site.css`. Body text pairs pass WCAG AA; plain terracotta is used only for large type and shapes.
+
 ## Run it locally
 
 The 3D portrait uses WebGL, which browsers only allow from a web server (not from `file://`). From this folder:

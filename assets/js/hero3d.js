@@ -4,7 +4,7 @@
   A cut-out photo (transparent PNG) is drawn with WebGL. A depth map pushes
   near parts (face, folded hands) towards the cursor so the figure seems to
   turn and follow it; the same depth gives surface normals for a light that
-  tracks the pointer and a saffron rim light. A trail of cursor points adds a
+  tracks the pointer and a soft warm rim light. A trail of cursor points adds a
   soft, warm glow where the cursor passes. The photo itself is never recoloured.
 
   Sources (data attributes on the [data-hero3d] figure):
@@ -149,7 +149,7 @@ void main(){
   vec3 col=c.rgb;
   col*=mix(1.,.68+.55*diff,uLight);
   col+=uLight*spec*.14;
-  col+=uRim*rim*back*(.45+.5*uLight);
+  col+=uRim*rim*back*(.25+.3*uLight);
   float f=0.;
   for(int i=0;i<12;i++){vec2 q=(v-uTrail[i].xy)*vec2(uAspect,1.);f+=uTrail[i].z*.0032/(dot(q,q)+.0006);}
   float lens=smoothstep(.8,1.2,f)*uLens;
@@ -220,10 +220,10 @@ void main(){
     gl.uniform2f(U.uTex, 1 / depthCanvas.width, 1 / depthCanvas.height);
     const css = getComputedStyle(document.documentElement);
     const col = (name, fb) => hex((css.getPropertyValue(name) || fb).trim() || fb);
-    gl.uniform3fv(U.uRim, col('--saffron', '#ff6b1a'));
-    gl.uniform3fv(U.uSaf, col('--saffron', '#ff6b1a'));
-    gl.uniform3fv(U.uInk, col('--ink', '#15100c'));
-    gl.uniform3fv(U.uSand, col('--marigold', '#ffb627'));
+    gl.uniform3fv(U.uRim, col('--rim', '#fff4e4'));
+    gl.uniform3fv(U.uSaf, col('--terra', '#c4552f'));
+    gl.uniform3fv(U.uInk, col('--ink', '#1f2b24'));
+    gl.uniform3fv(U.uSand, col('--cream', '#f5eee2'));
     // Relighting strength: subtle, so the photo still looks like a photo.
     gl.uniform1f(U.uLight, 0.42);
 
