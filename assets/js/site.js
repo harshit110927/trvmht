@@ -52,29 +52,53 @@
     document.addEventListener('click', e => { if (!list.hidden && !e.target.closest('#lang')) close(false); });
   }
 
-  /* ---------- Intro: "namaste" in each language, then the curtain lifts ---------- */
-  function intro() {
-    const el = $('.intro');
-    const done = () => { html.classList.add('intro-done'); dispatchEvent(new Event('tm:intro-done')); };
+  /* ---------- Loader: greetings, a counter that follows real loading, then a two-layer wipe ---------- */
+  function loader() {
+    const el = $('.loader');
+    const done = () => {
+      if (html.classList.contains('intro-done')) return;
+      html.classList.add('intro-done');
+      dispatchEvent(new Event('tm:intro-done'));
+    };
     if (!el || RM || html.classList.contains('intro-skip')) { el && el.remove(); done(); return; }
     try { sessionStorage.setItem('tm-intro', '1'); } catch {}
-    const words = $$('.intro-word span', el);
+    const num = $('.ld-n', el), words = $$('.ld-word span', el);
     // End on the visitor's own language.
     const order = words.filter(w => w.dataset.g !== lang).concat(words.filter(w => w.dataset.g === lang));
-    let i = 0;
-    const step = () => {
-      words.forEach(w => w.classList.remove('on'));
-      order[i].classList.add('on');
-      i++;
-      if (i < order.length) setTimeout(step, i === order.length - 1 ? 300 : 190);
-      else setTimeout(() => {
-        el.classList.add('out');
-        setTimeout(done, 350);
-        setTimeout(() => el.remove(), 1000);
-      }, 650);
+    // What the first screen needs: fonts, plus the hero photo and its depth map.
+    const fig = $('[data-hero3d]');
+    const srcs = fig ? [fig.dataset.src, fig.dataset.depth].filter(Boolean) : [];
+    const jobs = [document.fonts ? document.fonts.ready : Promise.resolve()]
+      .concat(srcs.map(src => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = src; })));
+    let loaded = 0;
+    jobs.forEach(j => j.then(() => { loaded++; }));
+    const t0 = performance.now(), MIN = 2300, MAX = 7000;
+    let shown = 0, wi = -1, lastSwap = -1e9, finished = false;
+    const show = k => {
+      if (wi >= 0) { order[wi].classList.remove('on'); order[wi].classList.add('off'); }
+      wi = k;
+      order[wi].classList.remove('off');
+      order[wi].classList.add('on');
     };
-    const go = () => setTimeout(step, 120);
-    document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 900))]).then(go) : go();
+    const tick = now => {
+      const elapsed = now - t0;
+      // Never faster than MIN (so it reads as intentional), never stuck past MAX.
+      const target = elapsed > MAX ? 1 : Math.min(loaded / jobs.length, elapsed / MIN, 1);
+      shown = Math.min(target, shown + Math.max(0.006, (target - shown) * 0.08));
+      num.textContent = Math.round(shown * 100);
+      el.style.setProperty('--p', shown.toFixed(3));
+      if (now - lastSwap > 330 && wi < order.length - 1) { lastSwap = now; show(wi + 1); }
+      if (shown < 1) { requestAnimationFrame(tick); return; }
+      if (finished) return;
+      finished = true;
+      if (wi < order.length - 1) show(order.length - 1);
+      setTimeout(() => {
+        el.classList.add('out');
+        setTimeout(done, 650);
+        setTimeout(() => el.classList.add('gone'), 1600);
+      }, 380);
+    };
+    requestAnimationFrame(tick);
   }
 
   /* ---------- Page curtain between pages ---------- */
@@ -131,91 +155,102 @@
 
   /* ---------- Reveal on scroll ---------- */
   function reveals() {
-    const els = $$('.rv, .rv-clip, .jcard, [data-count], .foot');
+    $$('.grid .e-media, .portrait').forEach(m => m.classList.add('rv-img'));
+    const els = $$('.rv, .rv-clip, .rv-img, .jcard, [data-split], .foot');
     if (RM || !('IntersectionObserver' in window)) { els.forEach(e => e.classList.add('in')); return; }
     const io = new IntersectionObserver(es => es.forEach(e => {
       if (!e.isIntersecting) return;
       e.target.classList.add('in');
-      if (e.target.matches('[data-count]')) countUp(e.target);
       io.unobserve(e.target);
     }), { rootMargin: '0px 0px -12% 0px', threshold: 0.12 });
     els.forEach(e => io.observe(e));
   }
 
-  /* Count up every number inside an element, keeping its digits (Latin, Devanagari, Bengali) and format. */
-  const DIG = { '०': 0, '१': 1, '२': 2, '३': 3, '४': 4, '५': 5, '६': 6, '७': 7, '८': 8, '९': 9, '০': 0, '১': 1, '২': 2, '৩': 3, '৪': 4, '৫': 5, '৬': 6, '৭': 7, '৮': 8, '৯': 9 };
-  function countUp(el) {
-    if (RM) return;
-    $$('[data-l]', el).concat(el.querySelector('[data-l]') ? [] : [el]).forEach(span => {
-      const src = span.textContent;
-      const re = /[0-9०-९০-৯][0-9०-९০-৯,.]*/g;
-      const parts = [];
-      let m, last = 0;
-      while ((m = re.exec(src))) {
-        parts.push(src.slice(last, m.index));
-        const raw = m[0].replace(/[.,]$/, '');
-        const tail = m[0].slice(raw.length);
-        const sys = /[०-९]/.test(raw) ? 'deva' : /[০-৯]/.test(raw) ? 'beng' : 'latn';
-        const latin = raw.replace(/[०-९০-৯]/g, d => DIG[d]);
-        const dec = (latin.split('.')[1] || '').length;
-        const grouped = latin.includes(',');
-        parts.push({ v: parseFloat(latin.replace(/,/g, '')), dec, grouped, sys, tail });
-        last = m.index + m[0].length;
-      }
-      parts.push(src.slice(last));
-      if (!parts.some(p => typeof p === 'object')) return;
-      const nf = p => new Intl.NumberFormat('en-IN-u-nu-' + p.sys, { minimumFractionDigits: p.dec, maximumFractionDigits: p.dec, useGrouping: p.grouped });
-      const t0 = performance.now(), D = 1600;
-      const tick = now => {
-        const k = clamp((now - t0) / D), e = 1 - Math.pow(1 - k, 4);
-        span.textContent = parts.map(p => typeof p === 'string' ? p : nf(p).format(p.v * e) + p.tail).join('');
-        if (k < 1) requestAnimationFrame(tick); else span.textContent = src;
-      };
-      requestAnimationFrame(tick);
-    });
-  }
-
-  /* ---------- Quote: words light up as you read down ---------- */
-  function quoteScrub() {
-    const q = $('.quote-big');
-    if (!q) return;
-    const words = [];
-    const walk = node => {
-      Array.from(node.childNodes).forEach(n => {
+  /* ---------- Word-by-word rise: each word of a [data-split] element gets its own mask ---------- */
+  function splitWords() {
+    $$('[data-split]').forEach(root => {
+      let i = 0;
+      const walk = node => Array.from(node.childNodes).forEach(n => {
         if (n.nodeType === 3) {
+          if (!n.textContent.trim()) return;
           const frag = document.createDocumentFragment();
           n.textContent.split(/(\s+)/).forEach(tok => {
             if (!tok) return;
-            if (/^\s+$/.test(tok)) frag.appendChild(document.createTextNode(tok));
-            else { const s = document.createElement('span'); s.className = 'w'; s.textContent = tok; frag.appendChild(s); words.push(s); }
+            if (/^\s+$/.test(tok)) { frag.appendChild(document.createTextNode(tok)); return; }
+            const m = document.createElement('span');
+            m.className = 'sw';
+            const w = document.createElement('span');
+            w.textContent = tok;
+            w.style.setProperty('--i', i++);
+            m.appendChild(w);
+            frag.appendChild(m);
           });
           n.replaceWith(frag);
-        } else if (n.nodeType === 1) walk(n);
+        } else if (n.nodeType === 1 && !n.classList.contains('sr-only')) {
+          if (n.hasAttribute('data-l')) i = 0;   // each language starts its own stagger
+          walk(n);
+        }
       });
-    };
-    walk(q);
-    const update = () => {
-      const r = q.getBoundingClientRect(), vh = innerHeight;
-      const p = clamp((vh * 0.85 - r.top) / (r.height + vh * 0.35));
-      const n = Math.round(p * words.length);
-      words.forEach((w, i) => w.classList.toggle('lit', i < n));
-    };
-    onFrame.push(update);
+      walk(root);
+    });
   }
 
-  /* ---------- Marquee: speed and direction follow your scrolling ---------- */
-  function marquee() {
-    $$('.marquee-track').forEach(track => {
-      if (RM || !track.animate) return;
-      const a = track.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-50%)' }], { duration: 42000, iterations: Infinity });
-      let v = 1, lastY = scrollY;
-      onFrame.push(() => {
-        const dy = scrollY - lastY; lastY = scrollY;
-        const target = (dy < 0 ? -1 : 1) * (1 + Math.min(6, Math.abs(dy) / 6));
-        v = lerp(v, Math.abs(dy) > 0.5 ? target : Math.sign(v || 1), 0.08);
-        a.playbackRate = v;
-      }, true);
+  /* ---------- Custom cursor (mouse only) ---------- */
+  function cursor() {
+    if (!fine.matches || RM) return;
+    const c = document.createElement('div');
+    c.className = 'cursor';
+    c.setAttribute('aria-hidden', 'true');
+    c.innerHTML = '<span class="cur-ring"><b></b></span><span class="cur-dot"></span>';
+    document.body.appendChild(c);
+    const ring = c.firstChild, dot = c.lastChild, label = ring.firstChild;
+    let x = -100, y = -100, rx = x, ry = y, seen = false;
+    addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      x = e.clientX; y = e.clientY;
+      if (!seen) { seen = true; rx = x; ry = y; html.classList.add('has-cursor'); requestAnimationFrame(move); }
+      c.classList.remove('hide');
+    }, { passive: true });
+    document.addEventListener('mouseout', e => { if (!e.relatedTarget) c.classList.add('hide'); });
+    document.addEventListener('pointerover', e => {
+      const v = e.target.closest('[data-video], .jcard a');
+      const a = e.target.closest('a, button, [role=button], label, summary');
+      c.classList.toggle('label', !!v);
+      label.textContent = v ? t(v.matches('[data-video]') ? 'play' : 'open') : '';
+      c.classList.toggle('link', !v && !!a);
     });
+    addEventListener('pointerdown', () => c.classList.add('down'));
+    addEventListener('pointerup', () => c.classList.remove('down'));
+    const move = () => {
+      rx = lerp(rx, x, 0.2); ry = lerp(ry, y, 0.2);
+      dot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+      requestAnimationFrame(move);
+    };
+  }
+
+  /* ---------- Smooth wheel scrolling (mouse wheel and trackpad; keys and touch stay native) ---------- */
+  function smoothScroll() {
+    if (!fine.matches || RM) return;
+    let target = scrollY, cur = scrollY, running = false;
+    const max = () => document.documentElement.scrollHeight - innerHeight;
+    const step = () => {
+      cur += (target - cur) * 0.11;
+      if (Math.abs(target - cur) < 0.5) { cur = target; running = false; }
+      window.scrollTo({ top: cur, behavior: 'instant' });
+      if (running) requestAnimationFrame(step);
+    };
+    addEventListener('wheel', e => {
+      if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (document.body.style.overflow === 'hidden' || document.querySelector('dialog[open]')) return;
+      if (e.target.closest('.lang-list, .chips, iframe')) return;
+      e.preventDefault();
+      const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+      if (!running) { cur = target = scrollY; }
+      target = clamp(target + d, 0, max());
+      if (!running) { running = true; requestAnimationFrame(step); }
+    }, { passive: false });
+    addEventListener('scroll', () => { if (!running) cur = target = scrollY; }, { passive: true });
   }
 
   /* ---------- Hero (home) ---------- */
@@ -423,10 +458,11 @@
     curtain();
     nav();
     hero();
-    intro();
+    splitWords();
+    loader();
     reveals();
-    quoteScrub();
-    marquee();
+    cursor();
+    smoothScroll();
     tilt();
     magnetic();
     parallax();
